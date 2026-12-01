@@ -25,7 +25,7 @@ const option = computed<DashboardChartOption>(() => {
     store.scenarioData.hourly.map((item) => item.storageDischargeKwTh),
   );
   const levelSeries = lineSeries(
-    isCooling ? '蓄冷水位' : '蓄热水位',
+    isCooling ? '蓄冷储能率' : '蓄热储能率',
     '#ffd66b',
     store.scenarioData.hourly.map((item) => item.storageLevelPct),
   );

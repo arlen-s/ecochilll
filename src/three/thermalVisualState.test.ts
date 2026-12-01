@@ -26,7 +26,7 @@ describe('thermal scene visual state', () => {
     expect(visual.storedHeight).toBeCloseTo(0.93);
     expect(visual.returnBottom).toBeCloseTo(1.31);
     expect(visual.interfaceY).toBeCloseTo(1.31);
-    expect(visual.surfaceColor).toBe('#29d7ff');
+    expect(visual.surfaceColor).toBe('#087eff');
     expect(visual.frameColor).toBe('#3de1ff');
   });
 

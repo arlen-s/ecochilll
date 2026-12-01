@@ -1,9 +1,12 @@
+import { buildingFloorCount, type CampusBuildingKind } from './campusLayout';
 import * as THREE from 'three';
+import { createArchitecturalFacade, facadeBays, facadeStyles } from './architecturalFacade';
+import { createGroundTexture } from './campusMaterials';
 
 export interface CampusBuildingOptions {
   id: string;
   label: string;
-  kind: 'teaching' | 'library' | 'laboratory';
+  kind: CampusBuildingKind;
   width: number;
   height: number;
   depth: number;
@@ -16,7 +19,7 @@ const material = (color: string, emissive: string, intensity: number, metalness 
     emissive,
     emissiveIntensity: intensity,
     metalness,
-    roughness: 0.55,
+    roughness: 0.4,
   });
 
 const block = (
@@ -52,10 +55,10 @@ const windowFrameGeometry = () => {
   shape.closePath();
 
   const opening = new THREE.Path();
-  opening.moveTo(-0.38, -0.38);
-  opening.lineTo(-0.38, 0.38);
-  opening.lineTo(0.38, 0.38);
-  opening.lineTo(0.38, -0.38);
+  opening.moveTo(-0.475, -0.475);
+  opening.lineTo(-0.475, 0.475);
+  opening.lineTo(0.475, 0.475);
+  opening.lineTo(0.475, -0.475);
   opening.closePath();
   shape.holes.push(opening);
 
@@ -70,40 +73,48 @@ const addWindows = (
   frameMaterial: THREE.MeshStandardMaterial,
 ) => {
   const { width, height, depth, kind } = options;
-  const floorCount = Math.max(3, Math.round(height / 1.5));
+  const floorCount = buildingFloorCount(height);
   const floorHeight = height / floorCount;
-  const windowHeight = floorHeight * (kind === 'library' ? 0.58 : 0.5);
+  const style = facadeStyles[kind];
+  const windowHeight = floorHeight * style.windowHeightRatio;
   const placements: WindowPlacement[] = [];
   const sides: FacadeSide[] = ['front', 'back', 'left', 'right'];
 
   sides.forEach((side, sideIndex) => {
     const frontBack = side === 'front' || side === 'back';
     const span = frontBack ? width : depth;
-    const columns = Math.max(3, Math.round(span / 0.95));
-    const cellWidth = (span - 0.55) / columns;
-    const windowWidth = Math.min(0.72, cellWidth * 0.72);
-    const surface = (frontBack ? depth : width) / 2 - 0.045;
+    const { bays } = facadeBays(span, kind, !frontBack);
+    const surface = (frontBack ? depth : width) / 2 - .31;
     const rotation = [0, Math.PI, -Math.PI / 2, Math.PI / 2][sideIndex];
-
+    let columnIndex = 0;
     for (let floor = 0; floor < floorCount; floor += 1) {
-      for (let column = 0; column < columns; column += 1) {
-        const along = -span / 2 + 0.275 + cellWidth * (column + 0.5);
-        if (side === 'front' && kind === 'library' && Math.abs(along) < 0.75) continue;
-        if (side === 'front' && floor === 0 && Math.abs(along) < 0.55) continue;
-
-        // At least one warm window per facade; the rest follow a stable sparse pattern.
-        const lit = (floor === sideIndex % floorCount && column === sideIndex % columns)
-          || (floor * 7 + column * 3 + sideIndex * 2) % 17 === 0;
-        placements.push({
-          x: frontBack ? along : side === 'left' ? -surface : surface,
-          y: floor * floorHeight + floorHeight * 0.57,
-          z: frontBack ? side === 'front' ? surface : -surface : along,
-          rotation,
-          width: windowWidth,
-          height: windowHeight,
-          lit,
-        });
-      }
+      bays.forEach((bay, bayIndex) => {
+        // The library's central bay is a single tall, recessed reading-hall atrium.
+        if (side === 'front' && kind === 'library' && bayIndex === 1) return;
+        const bayWidth = bay.end - bay.start;
+        const columns = Math.max(1, Math.round(bayWidth / style.windowPitch));
+        const cellWidth = bayWidth / columns;
+        for (let column = 0; column < columns; column += 1) {
+          const along = bay.start + cellWidth * (column + .5);
+          if (side === 'front' && floor === 0 && Math.abs(along) < width * .2) continue;
+          // Hash each room independently so different bay counts cannot form lit bands.
+          const room = floor * 131 + columnIndex++ * 17 + sideIndex * 719;
+          const hash = Math.imul(room ^ (room >>> 4), 0x45d9f3b) >>> 0;
+          const lit = hash % 19 < 2;
+          const nominalCenter = floor * floorHeight + floorHeight * .57;
+          const lower = Math.max(nominalCenter - windowHeight / 2, .34);
+          const upper = Math.min(nominalCenter + windowHeight / 2, height - .48);
+          placements.push({
+            x: frontBack ? along : side === 'left' ? -surface : surface,
+            y: (lower + upper) / 2,
+            z: frontBack ? side === 'front' ? surface : -surface : along,
+            rotation,
+            width: cellWidth - .055,
+            height: upper - lower,
+            lit,
+          });
+        }
+      });
     }
   });
 
@@ -129,6 +140,8 @@ const addWindows = (
       dummy.scale.set(placement.width, placement.height, 1);
       dummy.updateMatrix();
       panes.setMatrixAt(index, dummy.matrix);
+      const variation = .82 + ((index * 17 + Math.round(placement.y * 11)) % 7) / 7 * .18;
+      panes.setColorAt(index, new THREE.Color().setRGB(variation * .93, variation * .97, variation));
     });
     panes.instanceMatrix.needsUpdate = true;
     group.add(panes);
@@ -137,14 +150,14 @@ const addWindows = (
   const frames = new THREE.InstancedMesh(windowFrameGeometry(), frameMaterial, placements.length);
   frames.name = 'window-frames';
   const mullions = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.045, 1, 0.035),
+    new THREE.BoxGeometry(0.018, 1, 0.035),
     frameMaterial,
     placements.length,
   );
   mullions.name = 'window-mullions';
   placements.forEach((placement, index) => {
     setPlacement(placement, 0.012);
-    dummy.scale.set(placement.width + 0.12, placement.height + 0.12, 1);
+    dummy.scale.set(placement.width + 0.035, placement.height + 0.035, 1);
     dummy.updateMatrix();
     frames.setMatrixAt(index, dummy.matrix);
 
@@ -161,14 +174,22 @@ const addWindows = (
 const addAtrium = (group: THREE.Group, options: CampusBuildingOptions, trim: THREE.Material) => {
   const atrium = new THREE.Group();
   atrium.name = 'atrium';
-  const glass = material('#367c9a', '#3a9bb2', 0.18, 0.36);
-  const atriumHeight = options.height - 0.65;
-  const front = options.depth / 2 - 0.01;
-  atrium.add(block('atrium-glass', [1.26, atriumHeight, 0.055], [0, atriumHeight / 2 + 0.22, front], glass));
-  [-0.67, -0.25, 0.25, 0.67].forEach((x) => {
-    atrium.add(block('atrium-mullion', [0.075, atriumHeight, 0.075], [x, atriumHeight / 2 + 0.22, front + 0.01], trim));
-  });
-  atrium.add(block('atrium-header', [1.43, 0.17, 0.13], [0, options.height - 0.28, front], trim));
+  const glass = material('#477f9b', '#3a9bb2', 0.08, 0.36);
+  const atriumBase = 1.8;
+  const atriumHeight = options.height - atriumBase - .53;
+  const atriumWidth = options.width * .38 - .32;
+  const front = options.depth / 2 - .305;
+  atrium.add(block('atrium-glass', [atriumWidth, atriumHeight, .055], [0, atriumHeight / 2 + atriumBase, front], glass));
+  const segments = Math.max(3, Math.round(atriumWidth / .6));
+  for (let column = 0; column <= segments; column += 1) {
+    const x = (column / segments - .5) * atriumWidth;
+    atrium.add(block('atrium-mullion', [.035, atriumHeight, .06], [x, atriumHeight / 2 + atriumBase, front + .045], trim));
+  }
+  for (let floor = 1; floor < buildingFloorCount(options.height); floor += 1) {
+    if (floor * options.height / buildingFloorCount(options.height) <= atriumBase) continue;
+    atrium.add(block('atrium-transom', [atriumWidth, .055, .06], [0, floor * options.height / buildingFloorCount(options.height), front + .045], trim));
+  }
+  atrium.add(block('atrium-header', [atriumWidth + .18, .15, .15], [0, options.height - .40, front], trim));
   group.add(atrium);
 };
 
@@ -179,10 +200,10 @@ const addRoofEquipment = (group: THREE.Group, options: CampusBuildingOptions) =>
   const vent = material('#24465a', '#2d8496', 0.12, 0.68);
   const roofY = options.height + 0.18;
   [-0.72, 0.42].forEach((x, index) => {
-    equipment.add(block('air-handler', [0.82, 0.42, 0.7], [x, roofY + 0.21, -0.62], casing));
+    equipment.add(block('air-handler', [0.82, 0.42, 0.7], [x, roofY + 0.21, -options.depth / 2 + .65], casing));
     const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.42, 12), vent);
     exhaust.name = 'exhaust-vent';
-    exhaust.position.set(x, roofY + 0.62, -0.62 + index * 0.08);
+    exhaust.position.set(x, roofY + 0.62, -options.depth / 2 + .65 + index * 0.08);
     equipment.add(exhaust);
   });
   group.add(equipment);
@@ -194,50 +215,42 @@ export const createCampusBuilding = (options: CampusBuildingOptions): THREE.Grou
   group.position.set(...options.position);
   group.userData = { id: options.id, label: options.label, interactive: true };
 
-  const structure = material('#1c3345', '#193b51', 0.1);
-  const trim = material(kind === 'teaching' ? '#80a8b8' : '#718fa2', '#315c6d', 0.12, 0.55);
-  const darkTrim = material('#2b5269', '#28566d', 0.12, 0.56);
-  const glass = material('#b0d5e0', '#4e8ea5', 0.12, 0.38);
-  const windowDark = material('#78aabd', '#306a82', 0.08, 0.35);
-  const windowLit = material('#f2dba8', '#f5b669', 0.42, 0.12);
-  const windowTrim = material('#8daeba', '#447487', 0.14, 0.53);
-  const facade = material('#19495f', '#27617a', 0.14, 0.32);
+  const structure = material('#d2cebc', '#000000', 0, 0.02);
+  const trim = material('#d9d5c7', '#000000', 0, 0.06);
+  const darkTrim = material('#c6c6bb', '#000000', 0, 0.12);
+  const windowDark = material('#4a7896', '#18334f', 0.06, 0.48);
+  const windowLit = material('#b5a47d', '#ffa63a', 0.30, 0.05);
+  const windowTrim = material('#536c78', '#000000', 0, 0.58);
+  const facade = material('#345a74', '#172c46', 0.06, 0.52);
+  for (const surface of [structure, trim, darkTrim]) surface.userData.campusSurface = 'stone';
+  const stoneTexture = createGroundTexture(true);
+  structure.map = stoneTexture; trim.map = stoneTexture; darkTrim.map = stoneTexture;
 
-  group.add(block('opaque-core', [width - 0.12, height, depth - 0.12], [0, height / 2, 0], structure));
+  group.add(block('opaque-core', [width - 1, height, depth - 1], [0, height / 2, 0], structure));
   group.add(block('ground-plinth', [width, 0.24, depth], [0, 0.12, 0], darkTrim));
 
-  const floorCount = Math.max(3, Math.round(height / 1.5));
+  const floorCount = buildingFloorCount(height);
   const floorHeight = height / floorCount;
   for (let floor = 1; floor < floorCount; floor += 1) {
-    group.add(block(`floor-band-${floor}`, [width, kind === 'teaching' ? 0.15 : 0.11, depth], [0, floor * floorHeight, 0], trim));
+    group.add(block(`floor-band-${floor}`, [width - .66, .07, depth - .66], [0, floor * floorHeight, 0], windowTrim));
   }
-  group.add(block(`floor-band-${floorCount}`, [width, 0.17, depth], [0, height - 0.15, 0], trim));
+  group.add(block(`floor-band-${floorCount}`, [width - .66, 0.17, depth - .66], [0, height - 0.15, 0], trim));
 
   const facadeHeight = height - 0.54;
-  group.add(block('facade-glass-front', [width - 0.33, facadeHeight, 0.045], [0, facadeHeight / 2 + 0.26, depth / 2 - 0.075], facade));
-  group.add(block('facade-glass-back', [width - 0.33, facadeHeight, 0.045], [0, facadeHeight / 2 + 0.26, -depth / 2 + 0.075], facade));
-  group.add(block('facade-glass-left', [0.045, facadeHeight, depth - 0.33], [-width / 2 + 0.075, facadeHeight / 2 + 0.26, 0], facade));
-  group.add(block('facade-glass-right', [0.045, facadeHeight, depth - 0.33], [width / 2 - 0.075, facadeHeight / 2 + 0.26, 0], facade));
+  group.add(block('facade-glass-front', [width - 0.33, facadeHeight, 0.045], [0, facadeHeight / 2 + 0.26, depth / 2 - 0.365], facade));
+  group.add(block('facade-glass-back', [width - 0.33, facadeHeight, 0.045], [0, facadeHeight / 2 + 0.26, -depth / 2 + 0.365], facade));
+  group.add(block('facade-glass-left', [0.045, facadeHeight, depth - 0.33], [-width / 2 + 0.365, facadeHeight / 2 + 0.26, 0], facade));
+  group.add(block('facade-glass-right', [0.045, facadeHeight, depth - 0.33], [width / 2 - 0.365, facadeHeight / 2 + 0.26, 0], facade));
   addWindows(group, options, windowDark, windowLit, windowTrim);
 
-  // Solid corner piers frame the glass and remain visible at overview scale.
-  for (const x of [-width / 2 + 0.12, width / 2 - 0.12]) {
-    for (const z of [-depth / 2 + 0.12, depth / 2 - 0.12]) {
-      group.add(block('corner-pier', [0.22, height, 0.22], [x, height / 2, z], darkTrim));
-    }
-  }
+  group.add(createArchitecturalFacade(options, trim, windowTrim));
 
   const front = depth / 2 - 0.022;
-  group.add(block('entrance-glass', [0.92, 1.25, 0.045], [0, 0.76, front], glass));
-  group.add(block('entrance-canopy', [1.72, 0.13, 0.62], [0, 1.55, depth / 2 - 0.34], trim));
+  group.add(block('entrance-glass', [width * .40, 1.4, 0.045], [0, .82, depth / 2 - .31], windowLit));
   group.add(block('entrance-lintel', [1.15, 0.11, 0.08], [0, 1.38, front], darkTrim));
 
-  const roof = material('#2d4e61', '#214559', 0.09, 0.46);
-  group.add(block('roof-slab', [width, 0.16, depth], [0, height + 0.08, 0], roof));
-  group.add(block('parapet-front', [width, 0.18, 0.09], [0, height + 0.11, depth / 2 - 0.045], darkTrim));
-  group.add(block('parapet-back', [width, 0.18, 0.09], [0, height + 0.11, -depth / 2 + 0.045], darkTrim));
-  group.add(block('parapet-left', [0.09, 0.18, depth], [-width / 2 + 0.045, height + 0.11, 0], darkTrim));
-  group.add(block('parapet-right', [0.09, 0.18, depth], [width / 2 - 0.045, height + 0.11, 0], darkTrim));
+  const roof = material('#7e8888', '#000000', 0, 0.15);
+  group.add(block('roof-slab', [width - .32, 0.12, depth - .32], [0, height + 0.04, 0], roof));
 
   if (kind === 'library') addAtrium(group, options, trim);
   if (kind === 'laboratory') addRoofEquipment(group, options);

@@ -1,7 +1,7 @@
 <template>
-  <SectionCard title="AI 决策记录时间轴" eyebrow="AI HISTORY" accent="yellow">
+  <div class="timeline-panel">
     <div class="timeline">
-      <article v-for="item in timeline" :key="`${item.time}-${item.title}`" class="timeline-item">
+      <button type="button" v-for="item in timeline" :key="`${item.time}-${item.title}`" class="timeline-item" :aria-label="`${item.time} ${item.title}，定位回放与设备`" @click="navigate(item)">
         <div class="timeline-item__time">{{ item.time }}</div>
         <div class="timeline-item__dot" :class="`timeline-item__dot--${item.level}`"></div>
         <div class="timeline-item__content">
@@ -9,27 +9,35 @@
           <p>{{ item.summary }}</p>
           <strong>{{ item.benefit }}</strong>
         </div>
-      </article>
+      </button>
     </div>
-  </SectionCard>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import SectionCard from '@/components/layout/SectionCard.vue';
+import type { AiTimelineRecord } from '@/types/energy';
 import { useDashboardStore } from '@/store/dashboard';
 
+const emit = defineEmits<{ navigate: [] }>();
+const navigate = (item: AiTimelineRecord) => {
+  store.setReplayHour(item.hourIndex);
+  store.selectNode(item.nodeId);
+  emit('navigate');
+};
 const store = useDashboardStore();
 const timeline = computed(() => store.scenarioData.ai.timeline);
 </script>
 
 <style scoped lang="scss">
+.timeline-item:hover { border-color: #39d6ea88; background: #203442; }
 .timeline {
   display: grid;
   gap: 10px;
 }
 
 .timeline-item {
+  width: 100%; text-align: left; color: #edf3f7; border: 1px solid #9baab92b; border-radius: 6px; background: #1a2a38; padding: 10px; cursor: pointer;
   display: grid;
   grid-template-columns: 54px 18px 1fr;
   gap: 10px;

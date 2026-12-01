@@ -70,7 +70,7 @@ const terms = computed(() => store.operationMode === 'cooling'
   ? {
       title: '水蓄冷系统',
       eyebrow: 'CHILLED WATER STORAGE',
-      level: '蓄冷水位',
+      level: '蓄冷储能率',
       available: '可用冷量',
       charge: '充冷功率',
       discharge: '放冷功率',
@@ -78,7 +78,7 @@ const terms = computed(() => store.operationMode === 'cooling'
   : {
       title: '水蓄热系统',
       eyebrow: 'HOT WATER STORAGE',
-      level: '蓄热水位',
+      level: '蓄热储能率',
       available: '可用热量',
       charge: '充热功率',
       discharge: '放热功率',

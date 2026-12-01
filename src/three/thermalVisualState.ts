@@ -26,7 +26,7 @@ export const deriveThermalVisualState = (
     returnHeight,
     interfaceY: cooling ? returnBottom : storedBottom,
     surfaceVisible: ratio > 0.01 && ratio < 0.99,
-    surfaceColor: cooling ? '#29d7ff' : '#ff8d3a',
+    surfaceColor: cooling ? '#087eff' : '#ff8d3a',
     returnedColor: cooling ? '#315b9e' : '#c43d52',
     frameColor: cooling ? '#3de1ff' : '#ff9f43',
     chargeColor: cooling ? '#28e0ff' : '#ff9f43',

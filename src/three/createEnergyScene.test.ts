@@ -27,7 +27,8 @@ describe('campus energy flow visuals', () => {
     expect(flows.map((flow) => flow.kind)).toEqual([
       'electric', 'electric', 'thermal', 'thermal',
     ]);
-    expect(flows.every((flow) => flow.curve.points.length >= 3)).toBe(true);
+    expect(flows.every((flow) => flow.curve.getLength() > 0)).toBe(true);
+    expect(flows.every((flow) => flow.curve.getPoint(0).distanceTo(flow.curve.getPoint(1)) > 0)).toBe(true);
   });
 });
 

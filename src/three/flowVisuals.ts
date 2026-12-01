@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createConduitCurve } from './conduitCurve';
 
 export interface FlowParticle {
   mesh: THREE.Mesh<THREE.ConeGeometry, THREE.MeshBasicMaterial>;
@@ -8,7 +9,7 @@ export interface FlowParticle {
 export interface FlowPath {
   id: string;
   kind: 'electric' | 'thermal';
-  curve: THREE.CatmullRomCurve3;
+  curve: THREE.Curve<THREE.Vector3>;
   particles: FlowParticle[];
   pipe: THREE.Mesh<THREE.TubeGeometry, THREE.MeshStandardMaterial>;
   line: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
@@ -26,9 +27,9 @@ export const createFlowVisual = (
   speed: number,
   kind: FlowPath['kind'],
 ): FlowPath => {
-  const curve = new THREE.CatmullRomCurve3(points);
+  const curve = createConduitCurve(points);
   const pipe = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 72, kind === 'thermal' ? 0.075 : 0.045, 6, false),
+    new THREE.TubeGeometry(curve, 72, kind === 'thermal' ? 0.05 : 0.035, 6, false),
     new THREE.MeshStandardMaterial({
       color: kind === 'thermal' ? '#31566c' : '#415865',
       metalness: 0.62,
@@ -40,17 +41,17 @@ export const createFlowVisual = (
   pipe.name = `${id}-conduit`;
   const line = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints(curve.getPoints(72)),
-    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false }),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
   );
   const glow = new THREE.Mesh(
     new THREE.TubeGeometry(curve, 72, 0.055, 5, false),
     new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: 0.1, depthWrite: false,
+      color, transparent: true, opacity: 0.1, depthWrite: false, toneMapped: false,
       blending: THREE.AdditiveBlending,
     }),
   );
   const particleGeometry = new THREE.ConeGeometry(0.09, 0.24, 6);
-  const particleMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+  const particleMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, toneMapped: false });
   const particles = Array.from({ length: 7 }, (_, index) => ({
     mesh: new THREE.Mesh(particleGeometry, particleMaterial),
     offset: index / 7,

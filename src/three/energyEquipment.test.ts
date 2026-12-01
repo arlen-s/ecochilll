@@ -65,3 +65,14 @@ describe('campus energy equipment', () => {
     expect(names).toContain('grid-cable');
   });
 });
+
+it('places external plant service cabinets clear of the fixed thermal ports', () => {
+  const station = createAcStation();
+  const cabinets = station.getObjectByName('plant-service-cabinets');
+  expect(cabinets).toBeDefined();
+  station.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(cabinets!);
+  for (const name of ['ac-supply-pipe', 'ac-return-pipe']) {
+    expect(bounds.intersectsBox(new THREE.Box3().setFromObject(station.getObjectByName(name)!))).toBe(false);
+  }
+});

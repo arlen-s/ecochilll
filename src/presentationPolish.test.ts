@@ -51,8 +51,8 @@ describe('presentation polish regressions', () => {
   });
 
   it('keeps the narrow-screen scene controls compact enough to expose the 3D canvas', () => {
-    expect(energyTwinSource).toMatch(/@media \(max-width: 720px\)[\s\S]*\.view-switch\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    expect(energyTwinSource).toMatch(/@media \(max-width: 720px\)[\s\S]*\.scene-kpi p\s*\{\s*display:\s*none/);
+    expect(energyTwinSource).toMatch(/@media\s*\(max-width:\s*720px\)[\s\S]*\.view-switch\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    expect(energyTwinSource).toMatch(/@media\s*\(max-width:\s*720px\)[\s\S]*\.selected-object span\s*\{\s*display:\s*none/);
   });
 
   it('charts water-storage benefit instead of overall PV plus storage savings', () => {

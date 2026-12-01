@@ -6,27 +6,23 @@ import energyTwinSource from '@/components/three/EnergyTwinScene.vue?raw';
 import storagePanelSource from '@/components/panels/ThermalStoragePanel.vue?raw';
 
 describe('one-screen dashboard presentation', () => {
-  it('offers all six analyses from a compact dock', () => {
-    const dock = bottomPanelSource.match(/<nav v-else-if="oneScreenMode"[\s\S]*?<\/nav>/)?.[0];
+  it('groups analysis into three entries while retaining all six drawer tabs', () => {
+    const dock = bottomPanelSource.match(/<nav class="analysis-dock"[\s\S]*?<\/nav>/)?.[0];
     expect(dock).toBeDefined();
-    expect(bottomPanelSource).toMatch(/\.bottom-panel-screen\s*\{[^}]*padding-right:\s*190px/s);
-    for (const [panel, label] of [
-      ['power', '电功率趋势'],
-      ['thermalLoad', '热负荷趋势'],
-      ['thermalStorage', '水蓄能趋势'],
-      ['saving', '碳与峰值分析'],
-      ['revenue', '移峰节费分析'],
-      ['timeline', 'AI 决策时间轴'],
-    ]) {
+    expect(dock?.match(/<button\b/g)).toHaveLength(3);
+    for (const [panel, label] of [['power', '趋势分析'], ['revenue', '节费与减碳分析'], ['timeline', 'AI 决策时间轴']]) {
       expect(dock).toContain(`activePanel = '${panel}'`);
       expect(dock).toContain(label);
     }
+    for (const panel of ['power', 'thermalLoad', 'thermalStorage', 'saving', 'revenue', 'timeline']) {
+      expect(bottomPanelSource).toContain(`id: '${panel}'`);
+    }
   });
 
-  it('constrains the dashboard shell to a large desktop viewport', () => {
-    expect(dashboardSource).toMatch(/@media \(min-width: 1800px\) and \(min-height: 1000px\)/);
+  it('uses a full viewport scene on desktop and keeps the scene visible on smaller screens', () => {
+    expect(dashboardSource).toMatch(/@media \(min-width: 1200px\) and \(min-height: 700px\)/);
     expect(dashboardSource).toMatch(/height:\s*100dvh/);
-    expect(dashboardSource).toMatch(/grid-template-rows:\s*auto minmax\(0, 1fr\) auto/);
+    expect(dashboardSource).toContain('dashboard-shell__scene');
   });
 
   it('keeps full AI strategy rules available in a modal', () => {

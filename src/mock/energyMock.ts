@@ -543,6 +543,8 @@ const buildAiDecision = (
     timeline: [
       {
         time: '05:40',
+        hourIndex: 5,
+        nodeId: 'storage',
         title: `谷价${terms.charge}收尾`,
         level: 'info',
         summary: `水罐储能率达到日间运行目标下限，停止额外谷电${terms.charge}。`,
@@ -550,6 +552,8 @@ const buildAiDecision = (
       },
       {
         time: '12:40',
+        hourIndex: 12,
+        nodeId: 'pv',
         title: `光伏富余${terms.charge}`,
         level: 'medium',
         summary: `光伏覆盖实时电负荷后，剩余电力驱动${terms.plant}向水罐换热。`,
@@ -557,6 +561,8 @@ const buildAiDecision = (
       },
       {
         time: scenario === 'cloudy' ? '14:00' : '18:10',
+        hourIndex: scenario === 'cloudy' ? 14 : 18,
+        nodeId: 'storage',
         title: `${terms.discharge}削峰启动`,
         level: 'high',
         summary: `${terms.available}满足调度阈值，水泵启动并通过换热回路承担部分${terms.demand}负荷。`,
@@ -642,6 +648,12 @@ const buildNodes = (
       state: '实验运行',
       efficiencyPct: 87,
       detail: `实验楼负荷波动较大，是${terms.discharge}削峰的重点保障对象。`,
+    },
+    {
+      id: 'building-d', label: '行政楼', type: 'building',
+      powerValue: live.thermalLoadKwTh * 0.17, powerUnit: 'kWth',
+      state: '办公运行', efficiencyPct: 89,
+      detail: '行政办公区，按已有分区热负荷模型参与园区供能。',
     },
     {
       id: 'ac',
@@ -876,15 +888,15 @@ export const deriveLiveSnapshot = (
       outdoorTempC: point.ambientTempC,
       comfortPct: Number(comfort.toFixed(1)),
       runningStatus: getStatusByLoad(point.thermalLoadKwTh, data.operationMode),
-      zones: data.airConditioning.zones.map((zone, index) => ({
+      zones: data.airConditioning.zones.map((zone) => ({
         ...zone,
-        loadKwTh: point.thermalLoadKwTh * [0.34, 0.27, 0.22, 0.17][index],
+        loadKwTh: point.thermalLoadKwTh * (({z1:.34,z2:.27,z3:.22,z4:.17} as Record<string,number>)[zone.id] ?? 0),
         status: getStatusByLoad(
-          point.thermalLoadKwTh * [0.34, 0.27, 0.22, 0.17][index],
+          point.thermalLoadKwTh * (({z1:.34,z2:.27,z3:.22,z4:.17} as Record<string,number>)[zone.id] ?? 0),
           data.operationMode,
         ),
         comfortPct: clamp(
-          zone.comfortPct + (index === 1 ? 2 : -1) + (point.photovoltaicKw > 300 ? 2 : 0),
+          zone.comfortPct + (zone.id === 'z2' ? 2 : -1) + (point.photovoltaicKw > 300 ? 2 : 0),
           68,
           96,
         ),

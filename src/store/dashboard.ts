@@ -21,18 +21,18 @@ import type {
   ThermalStorageState,
 } from '@/types/energy';
 
-const focusOrder: FocusView[] = ['overview', 'pv', 'ac', 'storage'];
 const zoneByNodeId = {
-  'building-a': 0,
-  'building-b': 1,
-  'building-c': 2,
+  'building-a': 'z1',
+  'building-b': 'z2',
+  'building-c': 'z3',
+  'building-d': 'z4',
 } as const;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const getStorageDisplayTerms = (operationMode: OperatingMode) => operationMode === 'cooling'
   ? {
-      level: '蓄冷水位',
+      level: '蓄冷储能率',
       availableEnergy: '可用冷量',
       chargePower: '充冷功率',
       dischargePower: '放冷功率',
@@ -41,7 +41,7 @@ const getStorageDisplayTerms = (operationMode: OperatingMode) => operationMode =
       recommendation: '峰前预充冷量，放冷削峰时保留最低储备，兼顾高峰保障与后续调度余量。',
     }
   : {
-      level: '蓄热水位',
+      level: '蓄热储能率',
       availableEnergy: '可用热量',
       chargePower: '充热功率',
       dischargePower: '放热功率',
@@ -62,8 +62,11 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const operationMode = ref<OperatingMode>('cooling');
   const focus = ref<FocusView>('overview');
   const liveHourIndex = ref(14);
+  const replayPaused = ref(true);
   const currentTime = ref(new Date());
   const selectedNodeId = ref('pv');
+  // Explicit selection requests must also reframe an already-selected object.
+  const sceneFocusRequest = ref(0);
   const scenarioData = ref(buildScenarioData(scenario.value, operationMode.value));
   const runtimeMeta = ref<DashboardRuntimeMeta>(buildRuntimeMeta(resolveDashboardDataSource()));
   const presentationChapters = ref<PresentationChapter[]>(buildPresentationScript());
@@ -77,12 +80,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
   let clockTimer: number | undefined;
   let autoplayTimer: number | undefined;
-  let focusTimer: number | undefined;
   let presentationTimer: number | undefined;
   let chapterStartedAt = 0;
   let chapterRemainingMs = 0;
   let chapterTotalMs = 0;
   let latestScenarioRequestId = 0;
+  let latestScenarioOwner: 'manual' | 'presentation' = 'manual';
   let latestPresentationTransitionId = 0;
   let latestRequestedScenario: ScenarioMode = scenario.value;
   let latestRequestedOperationMode: OperatingMode = operationMode.value;
@@ -109,7 +112,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
       if (node.type === 'grid') value = item.gridImportKw;
 
       if (node.id in zoneByNodeId) {
-        const ratio = [0.34, 0.27, 0.22][zoneByNodeId[node.id as keyof typeof zoneByNodeId]];
+        const ratio = {z1:.34,z2:.27,z3:.22,z4:.17}[zoneByNodeId[node.id as keyof typeof zoneByNodeId]];
         value = Math.round(item.thermalLoadKwTh * ratio);
       }
 
@@ -135,7 +138,8 @@ export const useDashboardStore = defineStore('dashboard', () => {
     }
 
     if (node.id in zoneByNodeId) {
-      const zone = live.airConditioning.zones[zoneByNodeId[node.id as keyof typeof zoneByNodeId]];
+      const zone = live.airConditioning.zones.find(item => item.id === zoneByNodeId[node.id as keyof typeof zoneByNodeId]);
+      if (!zone) return [{label:'区域数据',value:'未接入'}];
       return [
         { label: '区域热负荷', value: `${zone.loadKwTh.toFixed(1)} kWth`, emphasis: true },
         { label: '室内温度', value: `${zone.indoorTempC.toFixed(1)}℃` },
@@ -260,7 +264,9 @@ export const useDashboardStore = defineStore('dashboard', () => {
   const refreshScenarioData = async (
     nextScenario = latestRequestedScenario,
     nextOperationMode = latestRequestedOperationMode,
+    owner: 'manual' | 'presentation' = 'manual',
   ): Promise<boolean> => {
+    latestScenarioOwner = owner;
     const requestId = ++latestScenarioRequestId;
     loading.value = true;
     loadError.value = '';
@@ -343,11 +349,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
   };
 
   const selectNode = (id: string, options: { openDetail?: boolean } = {}) => {
+    if (!scenarioData.value.nodes.some(node => node.id === id)) return;
     selectedNodeId.value = id;
+    sceneFocusRequest.value += 1;
     if (id === 'pv') focus.value = 'pv';
     if (id === 'ac') focus.value = 'ac';
     if (id === 'storage') focus.value = 'storage';
-    if (id === 'grid' || id.startsWith('building')) focus.value = 'overview';
     if (options.openDetail) detailVisible.value = true;
   };
 
@@ -388,7 +395,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     let dataApplied = true;
 
     if (scenarioChanged || operationModeChanged) {
-      dataApplied = await refreshScenarioData(chapter.scenario, chapter.operationMode);
+      dataApplied = await refreshScenarioData(chapter.scenario, chapter.operationMode, 'presentation');
     }
 
     if (transitionId !== latestPresentationTransitionId || !dataApplied) return;
@@ -461,6 +468,29 @@ export const useDashboardStore = defineStore('dashboard', () => {
     selectNode(alert.nodeId, { openDetail: true });
   };
 
+  const leavePresentation = () => {
+    latestPresentationTransitionId += 1;
+    if (latestScenarioOwner === 'presentation') {
+      invalidateScenarioRequests();
+      latestScenarioOwner = 'manual';
+      latestRequestedScenario = scenario.value;
+      latestRequestedOperationMode = operationMode.value;
+    }
+    clearPresentationTimer();
+    presentationActive.value = false;
+    presentationPaused.value = false;
+  };
+  const setReplayHour = (hour: number) => {
+    if (!Number.isFinite(hour)) return;
+    leavePresentation();
+    replayPaused.value = true;
+    liveHourIndex.value = clamp(Math.round(hour), 0, 23);
+  };
+  const toggleReplay = () => {
+    leavePresentation();
+    replayPaused.value = !replayPaused.value;
+  };
+
   const start = () => {
     stop();
     clockTimer = window.setInterval(() => {
@@ -468,23 +498,17 @@ export const useDashboardStore = defineStore('dashboard', () => {
       refreshPresentationProgress();
     }, 500);
     autoplayTimer = window.setInterval(() => {
-      if (!presentationActive.value && !detailVisible.value) {
+      if (!replayPaused.value && !presentationActive.value && !detailVisible.value) {
         liveHourIndex.value = (liveHourIndex.value + 1) % 24;
       }
     }, 5000);
-    focusTimer = window.setInterval(() => {
-      if (!presentationActive.value && !detailVisible.value) {
-        const nextIndex = (focusOrder.indexOf(focus.value) + 1) % focusOrder.length;
-        focus.value = focusOrder[nextIndex];
-      }
-    }, 9000);
+
   };
 
   const stop = () => {
     latestPresentationTransitionId += 1;
     if (clockTimer) window.clearInterval(clockTimer);
     if (autoplayTimer) window.clearInterval(autoplayTimer);
-    if (focusTimer) window.clearInterval(focusTimer);
     chapterStartedAt = 0;
     chapterRemainingMs = 0;
     chapterTotalMs = 0;
@@ -496,10 +520,14 @@ export const useDashboardStore = defineStore('dashboard', () => {
     operationMode,
     focus,
     liveHourIndex,
+    replayPaused,
+    setReplayHour,
+    toggleReplay,
     currentTime,
     scenarioData,
     liveSnapshot,
     selectedNodeId,
+    sceneFocusRequest,
     selectedNode,
     selectedNodeDetail,
     detailVisible,

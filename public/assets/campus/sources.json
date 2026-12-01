@@ -1,0 +1,95 @@
+{
+  "license_url": "https://polyhaven.com/license",
+  "files": [
+    {
+      "file": "stone-color.jpg",
+      "asset": "concrete_wall_006",
+      "source": "https://polyhaven.com/a/concrete_wall_006",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_diff_1k.jpg",
+      "md5": "62ac61307a3321ecec26e1abd045f2ab",
+      "bytes": 769415,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "stone-normal.jpg",
+      "asset": "concrete_wall_006",
+      "source": "https://polyhaven.com/a/concrete_wall_006",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_nor_gl_1k.jpg",
+      "md5": "337cf8d33598e1ecd036ef3727a4b36d",
+      "bytes": 1195078,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "stone-roughness.jpg",
+      "asset": "concrete_wall_006",
+      "source": "https://polyhaven.com/a/concrete_wall_006",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_006/concrete_wall_006_rough_1k.jpg",
+      "md5": "660e38696f8c92d1585b17b7cc01cc06",
+      "bytes": 255004,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "paving-color.jpg",
+      "asset": "rectangular_paving",
+      "source": "https://polyhaven.com/a/rectangular_paving",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_paving/rectangular_paving_diff_1k.jpg",
+      "md5": "bed8a330f7a03e21be9c719a25bb6a89",
+      "bytes": 649580,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "paving-normal.jpg",
+      "asset": "rectangular_paving",
+      "source": "https://polyhaven.com/a/rectangular_paving",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_paving/rectangular_paving_nor_gl_1k.jpg",
+      "md5": "105333249daad1434def654e43830320",
+      "bytes": 637525,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "paving-roughness.jpg",
+      "asset": "rectangular_paving",
+      "source": "https://polyhaven.com/a/rectangular_paving",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_paving/rectangular_paving_rough_1k.jpg",
+      "md5": "bbdd18934dcd93e077d6d9df1bf0e685",
+      "bytes": 432381,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "grass-color.jpg",
+      "asset": "aerial_grass_rock",
+      "source": "https://polyhaven.com/a/aerial_grass_rock",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg",
+      "md5": "e920ce36afd0abff000b8366d3d768d3",
+      "bytes": 666655,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "grass-normal.jpg",
+      "asset": "aerial_grass_rock",
+      "source": "https://polyhaven.com/a/aerial_grass_rock",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg",
+      "md5": "c8aa4c4f09b113cc7edef89ddeaccad9",
+      "bytes": 904956,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "grass-roughness.jpg",
+      "asset": "aerial_grass_rock",
+      "source": "https://polyhaven.com/a/aerial_grass_rock",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_rough_1k.jpg",
+      "md5": "f78c5cdc565f990299ae7c5a81f68cf7",
+      "bytes": 362214,
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "environment.hdr",
+      "asset": "kloppenheim_06",
+      "source": "https://polyhaven.com/a/kloppenheim_06",
+      "download": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_1k.hdr",
+      "md5": "d07c687c24e34e66910d8659c137ec9a",
+      "bytes": 1485234,
+      "license": "CC0-1.0"
+    }
+  ]
+}

@@ -51,7 +51,7 @@ describe('dashboard operation mode', () => {
     store.liveHourIndex = 14;
     store.selectNode('storage');
     expect(store.selectedNodeDetail.metrics.map((metric) => metric.label)).toEqual([
-      '蓄热水位',
+      '蓄热储能率',
       '可用热量',
       '充热功率',
       '放热功率',
@@ -233,4 +233,51 @@ describe('dashboard operation mode', () => {
     expect(store.selectedNodeId).toBe('pv');
     expect(vi.getTimerCount()).toBe(1);
   });
+});
+
+ describe('campus replay and selection', () => {
+  it('pauses replay during scrubbing and never automatically changes camera focus', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { setInterval: globalThis.setInterval, clearInterval: globalThis.clearInterval, clearTimeout: globalThis.clearTimeout });
+    setActivePinia(createPinia());
+    const store = useDashboardStore();
+    store.start(); store.setFocus('storage'); store.setReplayHour(19);
+    vi.advanceTimersByTime(15000);
+    expect(store.liveHourIndex).toBe(19); expect(store.focus).toBe('storage');
+    store.toggleReplay(); vi.advanceTimersByTime(5000);
+    expect(store.liveHourIndex).toBe(20); expect(store.focus).toBe('storage');
+    store.setReplayHour(Number.NaN); expect(store.liveHourIndex).toBe(20);
+    store.stop();
+  });
+  it('shows administrative building data by zone ID and rejects unmetered detail fallback', () => {
+    setActivePinia(createPinia()); const store=useDashboardStore();
+    store.selectNode('building-d');
+    expect(store.selectedNode.id).toBe('building-d');
+    expect(store.selectedNodeDetail.metrics[0].value).toBe(`${store.liveSnapshot.airConditioning.zones.find(z=>z.id==='z4')!.loadKwTh.toFixed(1)} kWth`);
+    store.selectNode('building-f', {openDetail:true});
+    expect(store.selectedNodeId).toBe('building-d'); expect(store.detailVisible).toBe(false);
+  });
+});
+
+it('scrubbing invalidates a pending presentation chapter transition', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout });
+  setActivePinia(createPinia());const store=useDashboardStore();
+  const response=deferred<DashboardScenarioData>();
+  vi.spyOn(dashboardService,'getScenarioData').mockReturnValue(response.promise);
+  store.presentationActive=true;store.currentChapterIndex=4;
+  const next=store.nextPresentationChapter();
+  store.setReplayHour(3);
+  response.resolve(buildScenarioData('normal','heating'));await next;
+  expect(store.liveHourIndex).toBe(3);expect(store.presentationActive).toBe(false);
+  expect(store.operationMode).toBe('cooling');expect(store.replayPaused).toBe(true);
+});
+
+it('preserves an ordinary mode change while the user scrubs time', async () => {
+  setActivePinia(createPinia()); const store=useDashboardStore();
+  const response=deferred<DashboardScenarioData>();
+  vi.spyOn(dashboardService,'getScenarioData').mockReturnValue(response.promise);
+  const switching=store.setOperationMode('heating');store.setReplayHour(3);
+  response.resolve(buildScenarioData('normal','heating'));await switching;
+  expect(store.operationMode).toBe('heating');expect(store.liveHourIndex).toBe(3);
 });

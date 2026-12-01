@@ -145,6 +145,9 @@ export interface AiDispatchRule {
 }
 
 export interface AiTimelineRecord {
+  /** Explicit replay target; never derive navigation from display text. */
+  hourIndex: number;
+  nodeId: 'pv' | 'ac' | 'storage' | 'grid' | 'building-a' | 'building-b' | 'building-c' | 'building-d';
   time: string;
   title: string;
   level: 'high' | 'medium' | 'info';

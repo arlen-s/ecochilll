@@ -34,13 +34,14 @@ export const createThermalTank = (): ThermalTankVisuals => {
   const internalBottom = 0.38;
   const internalHeight = 3.72;
   const storedLayerMaterial = new THREE.MeshStandardMaterial({
-    color: '#29d7ff',
-    emissive: '#29d7ff',
-    emissiveIntensity: 0.52,
-    roughness: 0.18,
-    metalness: 0.05,
+    color: '#087eff',
+    emissive: '#087eff',
+    emissiveIntensity: 0.5,
+    roughness: 0.4,
+    metalness: 0,
+    envMapIntensity: .1,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.86,
     depthWrite: false,
   });
   const returnLayerMaterial = new THREE.MeshStandardMaterial({
@@ -101,9 +102,9 @@ export const createThermalTank = (): ThermalTankVisuals => {
   group.add(interfaceSurface, interfaceRim, pulseRing);
 
   const shellMaterial = new THREE.MeshStandardMaterial({
-      color: '#85b5cc',
+      color: '#77919d',
       emissive: '#3de1ff',
-      emissiveIntensity: 0.24,
+      emissiveIntensity: 0.035,
       roughness: 0.3,
       metalness: 0.72,
       transparent: true,
@@ -121,9 +122,9 @@ export const createThermalTank = (): ThermalTankVisuals => {
   group.add(shell);
 
   const capMaterial = new THREE.MeshStandardMaterial({
-    color: '#163d58',
+    color: '#a5afb0',
     emissive: '#3de1ff',
-    emissiveIntensity: 0.3,
+    emissiveIntensity: 0.025,
     roughness: 0.26,
     metalness: 0.8,
   });
@@ -166,7 +167,7 @@ export const createThermalTank = (): ThermalTankVisuals => {
   const rimMaterial = new THREE.MeshStandardMaterial({
     color: '#9cc8da',
     emissive: '#3de1ff',
-    emissiveIntensity: 0.38,
+    emissiveIntensity: 0.045,
     roughness: 0.2,
     metalness: 0.9,
   });
@@ -177,6 +178,30 @@ export const createThermalTank = (): ThermalTankVisuals => {
     group.add(rim);
   });
 
+  // Opaque metal jacket leaves a front inspection sector; the tank remains full.
+  const jacket = new THREE.Group(); jacket.name = 'tank-metal-jacket';
+  const jacketMaterial = new THREE.MeshStandardMaterial({color:'#b1b8b8',metalness:.73,roughness:.32});
+  const jacketBody = new THREE.Mesh(new THREE.CylinderGeometry(1.485,1.485,3.98,64,1,true,.65,Math.PI*2-1.3),jacketMaterial);
+  jacketBody.position.y=2.25;jacketBody.castShadow=true;jacketBody.receiveShadow=true;jacket.add(jacketBody);
+  const seamMaterial = new THREE.MeshStandardMaterial({color:'#5e747e',metalness:.7,roughness:.4});
+  for(let i=0;i<9;i++) {
+    const seam = new THREE.Mesh(new THREE.TorusGeometry(1.49,.013,4,64,Math.PI*2-1.3),seamMaterial);
+    seam.rotation.set(Math.PI/2,0,Math.PI/2+.65);seam.position.y=.5+i*.44;jacket.add(seam);
+  }
+  for(const angle of [-.65,.65]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(.09,3.98,.09),jacketMaterial);
+    edge.position.set(Math.sin(angle)*1.49,2.25,Math.cos(angle)*1.49);jacket.add(edge);
+  }
+  group.add(jacket);
+
+  // Narrow structural ribs retain the metal tank silhouette around the explanatory section.
+  const ribGeometry = new THREE.BoxGeometry(.035, 3.96, .035);
+  for (let index = 0; index < 12; index++) {
+    const angle = index / 12 * Math.PI * 2;
+    const rib = new THREE.Mesh(ribGeometry, serviceMetal);
+    rib.name = 'tank-insulation-rib'; rib.position.set(Math.sin(angle) * 1.47, 2.25, Math.cos(angle) * 1.47);
+    group.add(rib);
+  }
   const insulationBand = new THREE.Mesh(
     new THREE.CylinderGeometry(1.51, 1.51, 0.34, 40, 1, true),
     new THREE.MeshStandardMaterial({
@@ -186,7 +211,7 @@ export const createThermalTank = (): ThermalTankVisuals => {
       roughness: 0.62,
       metalness: 0.35,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.22,
     }),
   );
   insulationBand.position.y = 3.55;
